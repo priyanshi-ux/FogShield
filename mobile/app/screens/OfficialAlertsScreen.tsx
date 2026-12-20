@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, View, Text, TouchableOpacity, ActivityIndicator, Linking, StyleSheet } from "react-native";
-import { fetchWarnings } from "../../src/services/api";
+import { ScrollView, View, Text, TouchableOpacity, ActivityIndicator, Linking, RefreshControl, StyleSheet } from "react-native";
+import { fetchWarnings, getApiErrorMessage } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface AlertItem {
   id?: string;
@@ -16,12 +17,14 @@ interface AlertItem {
 type WarningFeedStatus = "loading" | "available" | "unavailable" | "error";
 
 export function OfficialAlertsScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedStatus, setFeedStatus] = useState<WarningFeedStatus>("loading");
+  const [cacheNote, setCacheNote] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
 
   const load = async () => {
@@ -44,6 +47,7 @@ export function OfficialAlertsScreen() {
             : [];
       setAlerts(list);
       setFeedStatus(res?.live_official_feed_connected === true ? "available" : "unavailable");
+      setCacheNote(null);
       await saveOfflineCacheAsync("warnings_v5", res, 30);
     } catch (e: unknown) {
       if (controller.signal.aborted) return;
@@ -59,10 +63,15 @@ export function OfficialAlertsScreen() {
               : [];
         setAlerts(cachedList);
         setFeedStatus(cachedPayload.live_official_feed_connected === true ? "available" : "unavailable");
+        setCacheNote(
+          isHi
+            ? `सहेजी गई जानकारी • ${cached.sourceTimestampIso}`
+            : `Saved data • ${cached.sourceTimestampIso}`
+        );
       } else {
         setFeedStatus("error");
       }
-      setError(e instanceof Error ? e.message : "Could not load official alerts.");
+      setError(getApiErrorMessage(e, settings.language));
     } finally {
       if (activeRequest.current === controller) {
         activeRequest.current = null;
@@ -77,7 +86,11 @@ export function OfficialAlertsScreen() {
   }, [hydrated, settings.offlineOnlyMode]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.accent} />}
+    >
       <Text style={[styles.title, { color: colors.text, fontSize: 20 * fontScale }]}>
         {isHi ? "आधिकारिक कोहरा चेतावनियां" : "Official Fog Alerts"}
       </Text>
@@ -90,6 +103,11 @@ export function OfficialAlertsScreen() {
           {isHi ? "आधिकारिक IMD पोर्टल खोलें (mausam.imd.gov.in)" : "Open Official IMD Portal (mausam.imd.gov.in)"}
         </Text>
       </TouchableOpacity>
+      {cacheNote ? (
+        <Text style={{ color: colors.warning, fontSize: 11 * fontScale, marginBottom: 10 }}>
+          {cacheNote}
+        </Text>
+      ) : null}
       {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 14 }} /> : null}
       {error ? (
         <View style={[styles.card, { borderColor: colors.warning, backgroundColor: colors.surface }]}>

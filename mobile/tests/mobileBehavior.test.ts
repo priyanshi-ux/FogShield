@@ -16,6 +16,7 @@ import {
   fetchReplay,
   fetchSources,
   fetchWarnings,
+  getApiErrorMessage,
   getActiveRequestCountForTests,
   getApiBaseUrl,
   isOfflineOnlyError,
@@ -185,6 +186,38 @@ describe("FogShield mobile API offline guard, fail-closed hydration & cancellati
     );
   });
 
+  it("retries one transient network failure for a sleeping hosted backend", async () => {
+    markSettingsHydrated(true);
+    setOfflineOnlyMode(false);
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Network unavailable during cold start"))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      }) as unknown as typeof fetch;
+
+    await expect(fetchHealth()).resolves.toEqual({ status: "ok" });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a transient gateway response during backend wake-up", async () => {
+    markSettingsHydrated(true);
+    setOfflineOnlyMode(false);
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      }) as unknown as typeof fetch;
+
+    await expect(fetchHealth()).resolves.toEqual({ status: "ok" });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("throws typed ApiRequestError on HTTP failure", async () => {
     markSettingsHydrated(true);
     setOfflineOnlyMode(false);
@@ -207,5 +240,20 @@ describe("FogShield mobile API offline guard, fail-closed hydration & cancellati
     expect(classifyBackendEndpoint("http://10.0.2.2:8000")).toBe("EMULATOR_LOOPBACK");
     expect(classifyBackendEndpoint("http://localhost:8000")).toBe("LOCALHOST");
     expect(classifyBackendEndpoint("http://192.168.1.50:8000")).toBe("LAN_OR_HTTP");
+  });
+
+  it("maps API failures to actionable messages without exposing backend URLs", () => {
+    const endpoint = "https://private.example.test/api/warnings";
+    const offline = new OfflineOnlyError(endpoint);
+    const network = new ApiRequestError("raw network failure", "NETWORK_ERROR", endpoint);
+    const http = new ApiRequestError("raw server detail", "HTTP_ERROR", endpoint, 503);
+
+    expect(getApiErrorMessage(offline, "en")).toMatch(/Offline-Only Mode/);
+    expect(getApiErrorMessage(network, "en")).toMatch(/Check your network/);
+    expect(getApiErrorMessage(http, "hi")).toMatch(/सेवा/);
+    for (const message of [getApiErrorMessage(offline), getApiErrorMessage(network), getApiErrorMessage(http)]) {
+      expect(message).not.toContain(endpoint);
+      expect(message).not.toContain("raw server detail");
+    }
   });
 });

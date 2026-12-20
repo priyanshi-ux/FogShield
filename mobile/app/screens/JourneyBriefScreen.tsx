@@ -2,11 +2,13 @@ import React, { useEffect, useState } from "react";
 import { ScrollView, View, Text, TouchableOpacity, Share, ActivityIndicator, StyleSheet } from "react-native";
 import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { readOfflineCacheAsync, saveLocalJourneyAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
 
 export function JourneyBriefScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings } = useAppSettings();
   const isHi = settings.language === "hi";
 
@@ -112,7 +114,7 @@ export function JourneyBriefScreen() {
 
   if (error) {
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingBottom: Math.max(24, insets.bottom + 16) }}>
         <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text>
         <TouchableOpacity style={[styles.btn, { backgroundColor: colors.accent }]} onPress={() => void loadBrief()}>
           <Text style={[styles.btnText, { color: colors.onAccent }]}>{isHi ? "पुनः प्रयास करें" : "Retry"}</Text>
@@ -123,7 +125,7 @@ export function JourneyBriefScreen() {
 
   if (!brief) {
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingBottom: Math.max(24, insets.bottom + 16) }}>
         <Text style={{ color: colors.text, fontSize: 16 * fontScale, marginBottom: 12 }}>
           {isHi ? "अभी कोई सक्रिय यात्रा ब्रीफ नहीं है।" : "No active Journey Brief yet."}
         </Text>
@@ -138,7 +140,7 @@ export function JourneyBriefScreen() {
   const summary = String(brief.summary || "");
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: Math.max(24, insets.bottom + 16) }}>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.text, fontSize: 20 * fontScale }]}>
           {route.source} → {route.destination}

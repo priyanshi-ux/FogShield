@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { fetchSources } from "../../src/services/api";
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { fetchSources, getApiErrorMessage } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface SourceItem {
   name?: string;
@@ -15,27 +16,35 @@ interface SourcesPayload {
 }
 
 export function AboutFogShieldScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [usingCache, setUsingCache] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
     let active = true;
+    setError(null);
     void (async () => {
       try {
         const res = await fetchSources();
         const list = Array.isArray(res?.sources) ? res.sources : [];
-        if (active) setSources(list);
+        if (active) {
+          setSources(list);
+          setUsingCache(false);
+        }
         await saveOfflineCacheAsync("sources_v5", res, 1440);
       } catch (e: unknown) {
         const cached = await readOfflineCacheAsync<SourcesPayload>("sources_v5");
         if (active && Array.isArray(cached?.data?.sources)) {
           setSources(cached.data.sources);
+          setUsingCache(true);
         } else if (active) {
-          setError(e instanceof Error ? e.message : isHi ? "स्रोत सूची लोड नहीं हो सकी।" : "Could not load the source list.");
+          setError(getApiErrorMessage(e, settings.language));
         }
       } finally {
         if (active) setLoading(false);
@@ -44,7 +53,7 @@ export function AboutFogShieldScreen() {
     return () => {
       active = false;
     };
-  }, [hydrated, settings.offlineOnlyMode]);
+  }, [hydrated, settings.offlineOnlyMode, retryCount]);
 
   const openSource = async (url: string) => {
     try {
@@ -59,12 +68,18 @@ export function AboutFogShieldScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => setRetryCount((count) => count + 1)} tintColor={colors.accent} />}
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.title, { color: colors.text, fontSize: 21 * fontScale }]}>
         {isHi ? "FogShield के बारे में" : "About FogShield"}
       </Text>
+      {usingCache ? (
+        <Text style={{ color: colors.warning, fontSize: 11 * fontScale, marginBottom: 8 }}>
+          {isHi ? "सहेजे गए स्रोत दिखाए जा रहे हैं।" : "Showing saved source information."}
+        </Text>
+      ) : null}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={{ color: colors.text, fontSize: 13 * fontScale, lineHeight: 20 }}>
           {isHi
@@ -85,7 +100,10 @@ export function AboutFogShieldScreen() {
       {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 12 }} /> : null}
       {error ? (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.warning }]}>
-          <Text style={{ color: colors.warning, fontSize: 12 * fontScale }}>{error}</Text>
+          <Text style={{ color: colors.warning, fontSize: 12 * fontScale, marginBottom: 8 }}>{error}</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setRetryCount((count) => count + 1)}>
+            <Text style={{ color: colors.accent, fontWeight: "700" }}>{isHi ? "पुनः प्रयास करें" : "Retry"}</Text>
+          </TouchableOpacity>
         </View>
       ) : null}
       {sources.map((source, index) => (

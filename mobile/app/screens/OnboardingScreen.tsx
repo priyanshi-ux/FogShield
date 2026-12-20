@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export function OnboardingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, updateSettings } = useAppSettings();
   const [lang, setLang] = useState<"en" | "hi">(settings.language);
   const [offline, setOffline] = useState<boolean>(settings.offlineOnlyMode);
@@ -16,7 +18,13 @@ export function OnboardingScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.wrap}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={[
+        styles.wrap,
+        { paddingTop: Math.max(56, insets.top + 24), paddingBottom: Math.max(24, insets.bottom + 16) },
+      ]}
+    >
       <Text style={[styles.title, { color: colors.text, fontSize: 24 * fontScale }]}>
         {isHi ? "FogShield में आपका स्वागत है" : "Welcome to FogShield"}
       </Text>
