@@ -34,6 +34,11 @@ RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
 OPEN_METEO_TIMEOUT_SEC = float(os.getenv("OPEN_METEO_TIMEOUT_SEC", "6.0"))
 ASSISTANT_OLLAMA_URL = os.getenv("FOGSHIELD_OLLAMA_URL", "").strip()
 ASSISTANT_OLLAMA_MODEL = os.getenv("FOGSHIELD_OLLAMA_MODEL", "qwen2.5:3b").strip()
+FOGSHIELD_CORS_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FOGSHIELD_CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
 logger = logging.getLogger(__name__)
 
 engine = create_engine(
@@ -64,10 +69,10 @@ CITY_COORDS = {
 app = FastAPI(title="FogShield API", version="0.3.0-final")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=FOGSHIELD_CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Admin-Key"],
 )
 
 def get_db():
