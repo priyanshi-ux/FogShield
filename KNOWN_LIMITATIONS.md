@@ -1,3 +1,3 @@
-# Known Limitations (V5 Phase 2)
+# Known Limitations
 
-Point-only Open-Meteo model forecasts; no authorized IMD/NHAI push feed; MoRTH 2012-2013 missing and 2026 pending; ML training blocked until exposure-matched data exists; no `package-lock.json` or compiled Android APK generated inside offline sandbox; no Phase 3/4 cloud or dashboard changes yet.
+Point-only Open-Meteo model forecasts; no authorized IMD/NHAI push feed; MoRTH 2012-2013 data is missing and 2026 is pending; ML training is blocked until exposure-matched data exists; no compiled Android APK or verified AWS deployment is included; native map, mobile runtime, dashboard build, and cloud deployment require manual verification.
