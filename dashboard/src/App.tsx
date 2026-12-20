@@ -3,6 +3,29 @@ import React, { useEffect, useState } from 'react';
 type TabKey = 'highways' | 'analytics' | 'replay' | 'competitors' | 'quality' | 'warnings';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const API_TIMEOUT_MS = 70_000;
+const API_RETRY_DELAY_MS = 1_500;
+
+async function fetchApi(path: string): Promise<Response> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${API_BASE}${path}`, { signal: controller.signal });
+      if (attempt === 1 && [502, 503, 504].includes(response.status)) {
+        await new Promise((resolve) => window.setTimeout(resolve, API_RETRY_DELAY_MS));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => window.setTimeout(resolve, API_RETRY_DELAY_MS));
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+  throw new Error('Backend request failed after retry.');
+}
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('highways');
@@ -19,27 +42,27 @@ export default function App() {
     const load = async () => {
       try {
         if (tab === 'warnings') {
-          const r = await fetch(`${API_BASE}/api/warnings`);
+          const r = await fetchApi('/api/warnings');
           if (!r.ok) throw new Error(`Warnings HTTP ${r.status}`);
           setWarnings(await r.json());
         } else if (tab === 'highways') {
-          const r = await fetch(`${API_BASE}/api/highways`);
+          const r = await fetchApi('/api/highways');
           const d = await r.json();
           setHighways(d.items || []);
         } else if (tab === 'analytics') {
-          const r = await fetch(`${API_BASE}/api/accidents`);
+          const r = await fetchApi('/api/accidents');
           const d = await r.json();
           setAccidents(d.series || []);
         } else if (tab === 'replay') {
-          const r = await fetch(`${API_BASE}/api/replay`);
+          const r = await fetchApi('/api/replay');
           const d = await r.json();
           setReplay(d.items || []);
         } else if (tab === 'competitors') {
-          const r = await fetch(`${API_BASE}/api/competitors`);
+          const r = await fetchApi('/api/competitors');
           const d = await r.json();
           setCompetitors(d.items || []);
         } else if (tab === 'quality') {
-          const r = await fetch(`${API_BASE}/api/data-quality`);
+          const r = await fetchApi('/api/data-quality');
           setQuality(await r.json());
         }
       } catch (e: any) {

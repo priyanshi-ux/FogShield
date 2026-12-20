@@ -185,6 +185,38 @@ describe("FogShield mobile API offline guard, fail-closed hydration & cancellati
     );
   });
 
+  it("retries one transient network failure for a sleeping hosted backend", async () => {
+    markSettingsHydrated(true);
+    setOfflineOnlyMode(false);
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Network unavailable during cold start"))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      }) as unknown as typeof fetch;
+
+    await expect(fetchHealth()).resolves.toEqual({ status: "ok" });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a transient gateway response during backend wake-up", async () => {
+    markSettingsHydrated(true);
+    setOfflineOnlyMode(false);
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      }) as unknown as typeof fetch;
+
+    await expect(fetchHealth()).resolves.toEqual({ status: "ok" });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("throws typed ApiRequestError on HTTP failure", async () => {
     markSettingsHydrated(true);
     setOfflineOnlyMode(false);

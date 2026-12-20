@@ -4,6 +4,9 @@ import { Platform } from "react-native";
 const envUrl =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl;
+const DEFAULT_REQUEST_TIMEOUT_MS = 70_000;
+const REQUEST_RETRY_DELAY_MS = 1_500;
+const MAX_REQUEST_ATTEMPTS = 2;
 
 let runtimeApiBaseUrl =
   envUrl || (Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000");
@@ -181,67 +184,96 @@ function assertRequestAllowed(endpoint: string): void {
 async function fetchWithTimeout(
   path: string,
   init: RequestInit = {},
-  timeoutMs = 8000,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
   externalSignal?: AbortSignal
 ): Promise<Response> {
   // Resolve backend URL strictly at request time (after settings hydration).
   const url = `${runtimeApiBaseUrl}${path}`;
   assertRequestAllowed(url);
 
-  const controller = new AbortController();
-  activeControllers.add(controller);
-  let timedOut = false;
-  let externallyCancelled = false;
-  const abortFromCaller = () => {
-    externallyCancelled = true;
-    controller.abort();
-  };
-  if (externalSignal?.aborted) {
-    activeControllers.delete(controller);
-    throw new ApiRequestError(`Request cancelled (${url})`, "REQUEST_CANCELLED", url);
-  }
-  externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
-  const id = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } catch (err: unknown) {
-    if (isOfflineOnlyError(err) || isSettingsNotHydratedError(err)) {
-      throw err;
+  for (let attempt = 1; attempt <= MAX_REQUEST_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    activeControllers.add(controller);
+    let timedOut = false;
+    let externallyCancelled = false;
+    const abortFromCaller = () => {
+      externallyCancelled = true;
+      controller.abort();
+    };
+    if (externalSignal?.aborted) {
+      activeControllers.delete(controller);
+      throw new ApiRequestError(`Request cancelled (${url})`, "REQUEST_CANCELLED", url);
     }
-    if (err instanceof Error && err.name === "AbortError") {
-      if (runtimeOfflineOnlyMode && !timedOut) {
-        throw new OfflineOnlyError(
-          url,
-          `In-flight request cancelled because Offline-Only Mode was enabled (${url}).`
-        );
+    externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
+    const id = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      if (
+        attempt === MAX_REQUEST_ATTEMPTS ||
+        ![502, 503, 504].includes(response.status)
+      ) {
+        return response;
       }
-      if (timedOut) {
-        throw new ApiRequestError(
-          `Request timed out after ${timeoutMs}ms (${url})`,
-          "REQUEST_TIMEOUT",
+    } catch (err: unknown) {
+      if (isOfflineOnlyError(err) || isSettingsNotHydratedError(err)) {
+        throw err;
+      }
+
+      let requestError: ApiRequestError;
+      if (err instanceof Error && err.name === "AbortError") {
+        if (runtimeOfflineOnlyMode && !timedOut) {
+          throw new OfflineOnlyError(
+            url,
+            `In-flight request cancelled because Offline-Only Mode was enabled (${url}).`
+          );
+        }
+        if (timedOut) {
+          requestError = new ApiRequestError(
+            `Request timed out after ${timeoutMs}ms (${url})`,
+            "REQUEST_TIMEOUT",
+            url
+          );
+        } else {
+          requestError = new ApiRequestError(
+            `Request cancelled (${url})`,
+            externallyCancelled ? "REQUEST_CANCELLED" : "REQUEST_CANCELLED_OFFLINE",
+            url
+          );
+        }
+      } else {
+        requestError = new ApiRequestError(
+          err instanceof Error ? err.message : "Network request failed",
+          "NETWORK_ERROR",
           url
         );
       }
-      throw new ApiRequestError(
-        `Request cancelled (${url})`,
-        externallyCancelled ? "REQUEST_CANCELLED" : "REQUEST_CANCELLED_OFFLINE",
-        url
-      );
+
+      if (
+        attempt === MAX_REQUEST_ATTEMPTS ||
+        !["REQUEST_TIMEOUT", "NETWORK_ERROR"].includes(requestError.code) ||
+        externalSignal?.aborted ||
+        runtimeOfflineOnlyMode
+      ) {
+        throw requestError;
+      }
+    } finally {
+      clearTimeout(id);
+      externalSignal?.removeEventListener("abort", abortFromCaller);
+      activeControllers.delete(controller);
     }
-    throw new ApiRequestError(
-      err instanceof Error ? err.message : "Network request failed",
-      "NETWORK_ERROR",
-      url
-    );
-  } finally {
-    clearTimeout(id);
-    externalSignal?.removeEventListener("abort", abortFromCaller);
-    activeControllers.delete(controller);
+
+    await new Promise((resolve) => setTimeout(resolve, REQUEST_RETRY_DELAY_MS));
+    if (externalSignal?.aborted) {
+      throw new ApiRequestError(`Request cancelled (${url})`, "REQUEST_CANCELLED", url);
+    }
+    assertRequestAllowed(url);
   }
+
+  throw new ApiRequestError("Request failed", "NETWORK_ERROR", url);
 }
 
 export async function fetchHealth() {
@@ -267,7 +299,7 @@ export async function fetchLiveWeather(lat = 26.4499, lon = 80.3319, corridor = 
 
 export async function fetchWarnings(signal?: AbortSignal) {
   const path = "/api/warnings";
-  const res = await fetchWithTimeout(path, {}, 8000, signal);
+  const res = await fetchWithTimeout(path, {}, DEFAULT_REQUEST_TIMEOUT_MS, signal);
   if (!res.ok) throw new ApiRequestError(`Warnings fetch failed (${res.status})`, "HTTP_ERROR", `${runtimeApiBaseUrl}${path}`, res.status);
   return res.json();
 }
