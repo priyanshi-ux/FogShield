@@ -1,0 +1,45 @@
+[
+  {
+    "name": "IMD Mausam",
+    "url": "https://mausam.imd.gov.in/",
+    "strengths": [
+      "Official meteorological authority",
+      "District & nowcast warnings"
+    ],
+    "limitations": [
+      "Desktop-heavy UX",
+      "Limited personalized route brief"
+    ]
+  },
+  {
+    "name": "NHAI / Rajmargyatra",
+    "url": "https://nhai.gov.in/",
+    "strengths": [
+      "Highway operations & 1033 helpline",
+      "ATMS/VMS corridor infrastructure"
+    ],
+    "limitations": [
+      "Limited historical fog analytics & bilingual voice briefs"
+    ]
+  },
+  {
+    "name": "MoRTH / iRAD-eDAR",
+    "url": "https://morth.nic.in/",
+    "strengths": [
+      "National crash reporting authority"
+    ],
+    "limitations": [
+      "Annual lag; not a real-time consumer journey planner"
+    ]
+  },
+  {
+    "name": "Google Maps",
+    "url": "https://maps.google.com/",
+    "strengths": [
+      "Routing & live traffic"
+    ],
+    "limitations": [
+      "Limited visibility-uncertainty transparency & historical fog replay"
+    ]
+  }
+]

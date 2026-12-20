@@ -1,0 +1,54 @@
+{
+  "manifest_version": "1.0.0",
+  "generated_for": "FogShield-Core-FINAL",
+  "policy": "No fabricated weather, crash counts, or ML accuracy metrics. Missing years remain explicitly unpopulated.",
+  "datasets": [
+    {
+      "file": "fog_accidents_2012_2026.csv",
+      "coverage": "2012-2026",
+      "verification_status": "PARTIAL_VERIFIED",
+      "gaps": [
+        "2012-2013 missing",
+        "2025 fog subset unaudited",
+        "2026 pending"
+      ],
+      "source_url": "https://morth.nic.in/"
+    },
+    {
+      "file": "highways_up_north.json",
+      "coverage": "Uttar Pradesh & Northern India major corridors",
+      "verification_status": "VERIFIED_METADATA",
+      "gaps": [
+        "Approximate corridor markers; full GIS polylines pending"
+      ],
+      "source_url": "https://nhai.gov.in/"
+    },
+    {
+      "file": "incidents_verified.json",
+      "coverage": "Selected public historical incidents",
+      "verification_status": "PARTIAL",
+      "gaps": [
+        "Subject to public reporting bias"
+      ],
+      "source_url": "https://morth.nic.in/"
+    },
+    {
+      "file": "replay_case_studies.json",
+      "coverage": "Qualitative winter fog replay patterns",
+      "verification_status": "PARTIAL_VERIFIED",
+      "gaps": [
+        "No raw ATMS/CCTV telemetry attached"
+      ],
+      "source_url": "https://mausam.imd.gov.in/"
+    },
+    {
+      "file": "competitors.json",
+      "coverage": "IMD, NHAI, Rajmargyatra, ATMS, iRAD/eDAR, Google Maps",
+      "verification_status": "VERIFIED_METADATA",
+      "gaps": [
+        "Feature availability subject to agency updates"
+      ],
+      "source_url": "https://nhai.gov.in/"
+    }
+  ]
+}

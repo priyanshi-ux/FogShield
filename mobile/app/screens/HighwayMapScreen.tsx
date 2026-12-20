@@ -1,0 +1,171 @@
+import MapView, { Callout, Marker } from "react-native-maps";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { fetchHighways, isOfflineOnlyError } from "../../src/services/api";
+import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
+import { useAppSettings } from "../../src/context/AppSettingsContext";
+
+interface HighwayItem {
+  id?: string | number;
+  code?: string;
+  lat?: number;
+  lon?: number;
+  name?: string;
+  state?: string;
+  corridor?: string;
+  length_km?: number;
+  fog_sensitivity?: string;
+  verification_status?: string;
+  coordinates_status?: string;
+}
+
+export function HighwayMapScreen() {
+  const { colors, fontScale, settings, hydrated } = useAppSettings();
+  const isHi = settings.language === "hi";
+  const [items, setItems] = useState<HighwayItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [cacheNote, setCacheNote] = useState("");
+
+  const load = async () => {
+    if (!hydrated) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchHighways();
+      const list = Array.isArray(res?.items) ? res.items : Array.isArray(res?.highways) ? res.highways : Array.isArray(res) ? res : [];
+      setItems(list);
+      setCacheNote(isHi ? "تाज़ा कॉरिडोर डेटा" : "Current corridor metadata");
+      await saveOfflineCacheAsync("highways_v5", list, 180);
+    } catch (e: unknown) {
+      const cached = await readOfflineCacheAsync<HighwayItem[]>("highways_v5");
+      if (cached?.data?.length) {
+        setItems(cached.data);
+        setCacheNote(`${isHi ? "सहेजा गया डेटा" : "Saved data"} • ${cached.sourceTimestampIso}`);
+        if (!isOfflineOnlyError(e)) setError(e instanceof Error ? e.message : isHi ? "मार्ग डेटा लोड नहीं हो सका।" : "Could not load corridor metadata.");
+      } else {
+        setError(e instanceof Error ? e.message : isHi ? "मार्ग डेटा लोड नहीं हो सका।" : "Could not load corridor metadata.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [hydrated, settings.offlineOnlyMode]);
+
+  const mappedItems = items.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.heading}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.text, fontSize: 20 * fontScale }]}>
+            {isHi ? "मार्ग कॉरिडोर" : "Highway corridors"}
+          </Text>
+          <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 3 }}>{cacheNote}</Text>
+        </View>
+        {loading ? <ActivityIndicator color={colors.accent} /> : null}
+      </View>
+
+      {error ? (
+        <View style={[styles.notice, { borderColor: colors.warning, backgroundColor: colors.surface }]}>
+          <Text style={{ color: colors.warning, flex: 1, fontSize: 12 * fontScale }}>{error}</Text>
+          <TouchableOpacity onPress={() => void load()}>
+            <Text style={{ color: colors.accent, fontWeight: "700" }}>{isHi ? "फिर प्रयास" : "Retry"}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {mappedItems.length > 0 ? (
+        <MapView
+          style={styles.map}
+          initialRegion={{ latitude: 27.5, longitude: 79.5, latitudeDelta: 5, longitudeDelta: 7 }}
+          mapType="standard"
+          accessibilityLabel={isHi ? "राजमार्ग कॉरिडोर संदर्भ मानचित्र" : "Highway corridor reference map"}
+        >
+          {mappedItems.map((item, index) => (
+            <Marker
+              key={String(item.id ?? item.code ?? index)}
+              coordinate={{ latitude: item.lat as number, longitude: item.lon as number }}
+              title={item.name || item.corridor || item.code}
+              description={`${item.corridor || ""} • ${item.verification_status || "UNVERIFIED"}`}
+              tracksViewChanges={false}
+            >
+              <View style={[styles.markerLabel, { backgroundColor: colors.surfaceAlt, borderColor: colors.accent }]}>
+                <Text style={{ color: colors.text, fontSize: 9, fontWeight: "800" }}>{item.code || `R${index + 1}`}</Text>
+              </View>
+              <Callout tooltip>
+                <View style={[styles.callout, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={{ color: colors.text, fontWeight: "800", fontSize: 13 }}>{item.name || item.code}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 3 }}>{item.corridor}</Text>
+                  <Text style={{ color: colors.accent, fontSize: 10, marginTop: 5 }}>
+                    {item.verification_status?.replace(/_/g, " ") || "UNVERIFIED METADATA"}
+                  </Text>
+                  <Text style={{ color: colors.warning, fontSize: 10, marginTop: 3 }}>
+                    {isHi ? "अनुमानित कॉरिडोर संदर्भ" : "Approximate corridor reference"}
+                  </Text>
+                </View>
+              </Callout>
+            </Marker>
+          ))}
+        </MapView>
+      ) : null}
+
+      <View style={[styles.disclaimer, { backgroundColor: colors.surfaceAlt }]}>
+        <Text style={{ color: colors.warning, fontSize: 11 * fontScale, lineHeight: 16 }}>
+          {isHi
+            ? "मानचित्र बिंदु अनुमानित कॉरिडोर संदर्भ हैं—दुर्घटना हॉटस्पॉट या लाइव नेविगेशन नहीं।"
+            : "Markers are approximate corridor references—not accident hotspots or live navigation."}
+        </Text>
+      </View>
+
+      {items.map((item, index) => (
+        <View key={String(item.id ?? item.code ?? index)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.cardHeading}>
+            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 * fontScale, flex: 1 }}>
+              {item.name || item.corridor || `${isHi ? "कॉरिडोर" : "Corridor"} ${index + 1}`}
+            </Text>
+            {item.code ? <Text style={{ color: colors.accent, fontSize: 10 * fontScale, fontWeight: "800" }}>{item.code}</Text> : null}
+          </View>
+          {item.corridor ? <Text style={{ color: colors.textMuted, fontSize: 12 * fontScale, marginTop: 3 }}>{item.corridor}</Text> : null}
+          <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 7 }}>
+            {[item.state, item.length_km ? `${item.length_km} km` : null].filter(Boolean).join(" • ")}
+          </Text>
+          {item.fog_sensitivity ? (
+            <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 4 }}>
+              {isHi ? "ऐतिहासिक कोहरा संवेदनशीलता" : "Historical fog sensitivity"}: {item.fog_sensitivity.toLowerCase()}
+            </Text>
+          ) : null}
+          <Text style={{ color: colors.success, fontSize: 10 * fontScale, marginTop: 5 }}>
+            {isHi ? "मेटाडेटा" : "Metadata"}: {(item.verification_status || "UNVERIFIED").replace(/_/g, " ")}
+          </Text>
+          {item.coordinates_status ? (
+            <Text style={{ color: colors.warning, fontSize: 10 * fontScale, marginTop: 3 }}>
+              {item.coordinates_status.replace(/_/g, " ").toLowerCase()}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
+  title: { fontWeight: "800" },
+  notice: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 8 },
+  map: { height: 260, width: "100%", marginBottom: 10, borderRadius: 14 },
+  markerLabel: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3 },
+  callout: { borderWidth: 1, borderRadius: 10, padding: 10, minWidth: 180, maxWidth: 230 },
+  disclaimer: { padding: 10, borderRadius: 10, marginBottom: 10 },
+  card: { borderWidth: 1, borderRadius: 12, padding: 13, marginBottom: 8 },
+  cardHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+});
+
+export default HighwayMapScreen;

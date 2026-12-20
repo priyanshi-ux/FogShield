@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "FogShield",
+    "slug": "fogshield",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "fogshield",
+    "android": {
+      "package": "com.fogshield.ai",
+      "permissions": ["ACCESS_COARSE_LOCATION", "INTERNET"]
+    }
+  }
+}

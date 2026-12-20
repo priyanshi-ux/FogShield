@@ -1,0 +1,56 @@
+[
+  {
+    "id": "replay-yew-winter-pattern",
+    "title": "Yamuna Expressway Multi-Vehicle Fog Pile-up Pattern (Retrospective)",
+    "corridor_code": "YEW",
+    "region": "Uttar Pradesh (Noida\u2013Agra)",
+    "season": "Winter (Dec\u2013Jan)",
+    "verification_status": "PARTIAL_VERIFIED",
+    "original_source_reference": "Public news archives & MoRTH annual crash reports (morth.nic.in)",
+    "timeline": [
+      {
+        "stage": "Pre-dawn radiative cooling",
+        "visibility_note": "Rapid drop reported in open agricultural stretches",
+        "data_status": "QUALITATIVE_SUMMARY"
+      },
+      {
+        "stage": "Initial deceleration event",
+        "visibility_note": "Secondary rear-end collisions reported under dense fog",
+        "data_status": "QUALITATIVE_SUMMARY"
+      },
+      {
+        "stage": "Emergency response & advisory",
+        "visibility_note": "Speed advisories and diversions issued by highway authorities",
+        "data_status": "OFFICIAL_AUTHORITY_ACTION"
+      }
+    ],
+    "disclaimer": "Retrospective qualitative replay for research education only; FogShield does not claim crash prevention."
+  },
+  {
+    "id": "replay-ale-visibility-corridor",
+    "title": "Agra\u2013Lucknow Expressway Dense Fog Advisory Pattern (Retrospective)",
+    "corridor_code": "ALE",
+    "region": "Uttar Pradesh (Agra\u2013Lucknow)",
+    "season": "Winter (Dec\u2013Jan)",
+    "verification_status": "PARTIAL_VERIFIED",
+    "original_source_reference": "UPEIDA / public advisories & IMD seasonal fog bulletins (mausam.imd.gov.in)",
+    "timeline": [
+      {
+        "stage": "Overnight humidity rise",
+        "visibility_note": "High relative humidity and calm wind favor advection/radiation fog",
+        "data_status": "QUALITATIVE_SUMMARY"
+      },
+      {
+        "stage": "Early-morning commute peak",
+        "visibility_note": "Elevated collision risk when visibility falls below 200 m",
+        "data_status": "RESEARCH_THRESHOLD"
+      },
+      {
+        "stage": "Post-sunrise dissipation",
+        "visibility_note": "Gradual improvement in visibility after solar heating",
+        "data_status": "QUALITATIVE_SUMMARY"
+      }
+    ],
+    "disclaimer": "Retrospective qualitative replay for research education only; no synthetic crash counts included."
+  }
+]

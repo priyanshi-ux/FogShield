@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FogShield Core Serverless Stack (research/MVP).
+  Optional local model integration or scheduled polling is disabled by default.
+
+Parameters:
+  EnableScheduledSync:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Enable optional EventBridge scheduled sync (disabled by default to avoid costs).
+  AdminApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Optional Admin API Key. Leave empty to keep /api/admin/import returning 503.
+
+Conditions:
+  ShouldEnableSchedule: !Equals [!Ref EnableScheduledSync, "true"]
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 256
+    Runtime: python3.12
+
+Resources:
+  FogShieldHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: ["GET", "POST", "OPTIONS"]
+        AllowHeaders: ["Content-Type", "X-Admin-Key"]
+
+  FogShieldApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: app.lambda_handler.handler
+      Environment:
+        Variables:
+          ADMIN_API_KEY: !Ref AdminApiKey
+          RATE_LIMIT_PER_MINUTE: "60"
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref FogShieldDatasetsBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FogShieldMetadataTable
+      Events:
+        ProxyApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogShieldHttpApi
+            Path: /{proxy+}
+            Method: ANY
+
+  FogShieldApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${FogShieldApiFunction}"
+      RetentionInDays: 14
+
+  FogShieldDatasetsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FogShieldMetadataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+
+  OptionalWeatherSyncRule:
+    Type: AWS::Events::Rule
+    Condition: ShouldEnableSchedule
+    Properties:
+      Description: Optional scheduled metadata check (disabled by default).
+      ScheduleExpression: rate(6 hours)
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt FogShieldApiFunction.Arn
+          Id: FogShieldSyncTarget
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API endpoint URL
+    Value: !Sub "https://${FogShieldHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  DatasetsBucketName:
+    Description: S3 bucket for research datasets
+    Value: !Ref FogShieldDatasetsBucket
+  MetadataTableName:
+    Description: DynamoDB table for corridor metadata
+    Value: !Ref FogShieldMetadataTable

@@ -1,0 +1,16 @@
+year,accidents,fatalities,injuries,reporting_category,department,source_url,page_number,table_number,publication_date,verification_status,notes
+2012,,, ,fog_related_national,MoRTH,https://morth.nic.in/,,,,UNVERIFIED_MISSING,Missing in preliminary research; do not fabricate
+2013,,, ,fog_related_national,MoRTH,https://morth.nic.in/,,,,UNVERIFIED_MISSING,Missing in preliminary research; do not fabricate
+2014,,5886,,fog_related_national,MoRTH,https://morth.nic.in/,,,,PARTIAL_PRELIMINARY,Fatalities preliminary only; accidents/injuries pending verification
+2015,,7665,,fog_related_national,MoRTH,https://morth.nic.in/,,,,PARTIAL_PRELIMINARY,Fatalities preliminary only; accidents/injuries pending verification
+2016,22241,9317,20982,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification before institutional export
+2017,26982,11090,24828,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2018,28026,11841,25265,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2019,33602,13405,30776,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2020,26541,12084,23111,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,COVID-19 mobility anomaly
+2021,28934,13372,25360,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2022,34262,14583,30796,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2023,34266,14617,30646,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2024,33955,15115,29827,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2025,37513,17015,34040,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,National 2025 MoRTH overall road toll published Dec 2026 (503945 crashes / 184769 deaths); fog subset pending audit
+2026,,,,fog_related_national,MoRTH,https://morth.nic.in/,,,,PENDING_FULL_YEAR,Full-year 2026 data not yet published

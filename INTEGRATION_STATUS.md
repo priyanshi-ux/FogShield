@@ -1,0 +1,2 @@
+# Integration repair
+Restored ML compatibility function without inventing metrics; added native map with approximate corridor markers and offline list fallback; added dashboard warning availability; documented AWS cleanup; updated obsolete test references to actual modules and verified admin fail-closed behavior. No APK or cloud deployment. Official live warning feed remains unavailable. SDK compatibility and historical source audit remain pending.

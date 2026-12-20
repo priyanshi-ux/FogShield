@@ -1,0 +1,46 @@
+[
+  {
+    "id": "INC-2015-12-YEW",
+    "date": "2015-12",
+    "highway": "Yamuna Expressway",
+    "location": "Mathura/Agra stretch",
+    "category": "Multi-vehicle collision",
+    "source_reliability": "HISTORICAL_ARCHIVE",
+    "information_gap": "Limited pre-trip visibility telemetry in consumer apps",
+    "fogshield_capability": "Journey Brief + Confidence Engine",
+    "limitation": "Retrospective summary only; no causal claim."
+  },
+  {
+    "id": "INC-2023-12-YEW",
+    "date": "2023-12",
+    "highway": "Yamuna Expressway",
+    "location": "Uttar Pradesh",
+    "category": "Expressway collision",
+    "source_reliability": "NEWS_ARCHIVE",
+    "information_gap": "Fragmented VMS vs mobile alert sync",
+    "fogshield_capability": "Official Alerts + Offline Cache",
+    "limitation": "Retrospective analysis only."
+  },
+  {
+    "id": "INC-2024-01-EPE",
+    "date": "2024-01",
+    "highway": "Eastern Peripheral Expressway",
+    "location": "NCR corridor",
+    "category": "Multi-vehicle collision",
+    "source_reliability": "NEWS_ARCHIVE",
+    "information_gap": "Early-morning visibility drop before commute",
+    "fogshield_capability": "FogShield Replay + Hindi Voice",
+    "limitation": "Retrospective analysis only."
+  },
+  {
+    "id": "INC-2026-12-LKO",
+    "date": "2026-12-17",
+    "highway": "Kisan Path",
+    "location": "Near Lodhamau underpass, Lucknow",
+    "category": "7-vehicle dense fog collision",
+    "source_reliability": "PTI_VERIFIED_REPORT",
+    "information_gap": "Pre-dawn (~03:30 IST) visibility hazard communication",
+    "fogshield_capability": "FogShield Replay + Journey Brief",
+    "limitation": "Retrospective analysis only; cannot claim prevention."
+  }
+]

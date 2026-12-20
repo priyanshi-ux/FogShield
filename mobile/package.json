@@ -1,0 +1,48 @@
+{
+  "name": "fogshield-mobile",
+  "version": "0.5.0-phase2",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@react-native-community/datetimepicker": "9.2.1",
+    "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-router": "~58.1.1",
+    "expo-secure-store": "~58.0.4",
+    "expo-speech": "~58.0.4",
+    "expo-sqlite": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-maps": "1.29.11",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/jest": "~30.0.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "~19.3.0",
+    "jest": "~30.5.2",
+    "ts-jest": "^29.2.5",
+    "typescript": "~6.0.3"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/**/*.test.ts"
+    ],
+    "moduleNameMapper": {
+      "^expo-constants$": "<rootDir>/tests/__mocks__/expo-constants.ts",
+      "^react-native$": "<rootDir>/tests/__mocks__/react-native.ts"
+    }
+  }
+}
