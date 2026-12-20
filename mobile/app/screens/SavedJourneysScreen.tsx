@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, View, Text, TouchableOpacity, Share, ActivityIndicator, StyleSheet } from "react-native";
+import { Alert, ScrollView, View, Text, TouchableOpacity, Share, ActivityIndicator, StyleSheet } from "react-native";
 import { deleteLocalJourneyAsync, listLocalJourneysAsync, LocalSavedJourney } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export function SavedJourneysScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, clearLocalCacheAndData } = useAppSettings();
   const isHi = settings.language === "hi";
 
@@ -31,7 +33,7 @@ export function SavedJourneysScreen() {
     void refresh();
   }, []);
 
-  const onDelete = async (id: string) => {
+  const deleteJourneyConfirmed = async (id: string) => {
     setError(null);
     try {
       const res = await deleteLocalJourneyAsync(id);
@@ -45,7 +47,18 @@ export function SavedJourneysScreen() {
     }
   };
 
-  const onClearAll = async () => {
+  const onDelete = (journey: LocalSavedJourney) => {
+    Alert.alert(
+      isHi ? "यात्रा हटाएं?" : "Delete this journey?",
+      isHi ? "यह सहेजी गई यात्रा इस डिवाइस से हट जाएगी।" : "This saved journey will be removed from this device.",
+      [
+        { text: isHi ? "रद्द करें" : "Cancel", style: "cancel" },
+        { text: isHi ? "हटाएं" : "Delete", style: "destructive", onPress: () => void deleteJourneyConfirmed(journey.id) },
+      ]
+    );
+  };
+
+  const clearAllConfirmed = async () => {
     setError(null);
     const res = await clearLocalCacheAndData();
     if (!res.ok) {
@@ -56,8 +69,21 @@ export function SavedJourneysScreen() {
     await refresh();
   };
 
+  const onClearAll = () => {
+    Alert.alert(
+      isHi ? "सभी स्थानीय डेटा हटाएं?" : "Clear all local data?",
+      isHi
+        ? "यह सभी सहेजी गई यात्राएं और ऑफ़लाइन कैश हटाएगा। यह वापस नहीं किया जा सकता।"
+        : "This removes all saved journeys and offline cache from this device. This cannot be undone.",
+      [
+        { text: isHi ? "रद्द करें" : "Cancel", style: "cancel" },
+        { text: isHi ? "सभी हटाएं" : "Clear all", style: "destructive", onPress: () => void clearAllConfirmed() },
+      ]
+    );
+  };
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: Math.max(24, insets.bottom + 16) }}>
       <Text style={[styles.title, { color: colors.text, fontSize: 20 * fontScale }]}>
         {isHi ? "सहेजी गई यात्राएं (निजी SQLite)" : "Saved Journeys (Private Local SQLite)"}
       </Text>
@@ -95,20 +121,20 @@ export function SavedJourneysScreen() {
               Source: {j.source_timestamp_iso}
             </Text>
             <View style={styles.row}>
-              <TouchableOpacity style={[styles.smBtn, { backgroundColor: colors.accent }]} onPress={() => setSelected(j)}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.smBtn, { backgroundColor: colors.accent }]} onPress={() => setSelected(j)}>
                 <Text style={{ color: colors.onAccent, fontWeight: "700", fontSize: 12 * fontScale }}>
                   {isHi ? "खोलें" : "Open"}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.smBtn, { borderColor: colors.accent, borderWidth: 1 }]}
-                onPress={() => void Share.share({ message: `${j.source} → ${j.destination} (${j.travel_date} ${j.departure_time})\n${j.summary}` })}
+                onPress={() => void Share.share({ message: `${j.source} → ${j.destination} (${j.travel_date} ${j.departure_time})\n${j.summary}\nVerify official advisories at mausam.imd.gov.in before departure.` })}
               >
                 <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 12 * fontScale }}>
                   {isHi ? "साझा करें" : "Share"}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.smBtn, { backgroundColor: colors.danger }]} onPress={() => void onDelete(j.id)}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.smBtn, { backgroundColor: colors.danger }]} onPress={() => onDelete(j)}>
                 <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 12 * fontScale }}>
                   {isHi ? "हटाएं" : "Delete"}
                 </Text>
@@ -144,8 +170,8 @@ export function SavedJourneysScreen() {
 const styles = StyleSheet.create({
   title: { fontWeight: "800", marginBottom: 4 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 10 },
-  row: { flexDirection: "row", gap: 8, marginTop: 10 },
-  smBtn: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  smBtn: { flexGrow: 1, flexBasis: 72, minHeight: 40, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9, alignItems: "center", justifyContent: "center" },
   clearBtn: { borderRadius: 10, padding: 13, alignItems: "center", marginTop: 8 },
 });
 

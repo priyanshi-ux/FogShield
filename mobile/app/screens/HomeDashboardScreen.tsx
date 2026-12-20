@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
-import { fetchHealth, fetchLiveWeather, fetchWarnings } from "../../src/services/api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fetchHealth, fetchLiveWeather, fetchWarnings, getApiErrorMessage } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
 
@@ -19,6 +20,7 @@ interface DashboardState {
 export function HomeDashboardScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [data, setData] = useState<DashboardState | null>(null);
@@ -64,7 +66,7 @@ export function HomeDashboardScreen() {
       if (cached?.data) {
         setData({ ...cached.data, fromCache: true, sourceTimestamp: cached.sourceTimestampIso });
       }
-      setError(e instanceof Error ? e.message : isHi ? "डैशबोर्ड लोड नहीं हो सका।" : "Could not load the dashboard.");
+      setError(getApiErrorMessage(e, settings.language));
     } finally {
       setLoading(false);
     }
@@ -82,12 +84,13 @@ export function HomeDashboardScreen() {
     { label: isHi ? "मार्ग मानचित्र" : "Corridor map", route: "/screens/HighwayMapScreen", icon: "⌖" },
     { label: isHi ? "आपातकालीन संपर्क" : "Emergency contacts", route: "/screens/EmergencyInfoScreen", icon: "!" },
   ] as const;
-  const tileWidth = Math.max(130, Math.min(190, (width - 44) / 2));
+  const tileWidth = Math.min(190, Math.max(0, (width - 44) / 2));
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.accent} />}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heading}>
@@ -120,7 +123,7 @@ export function HomeDashboardScreen() {
             {isHi ? "अभी का मौसम" : "Current conditions"}
           </Text>
           {data ? (
-            <Text style={[styles.sourcePill, { color: data.fromCache ? colors.warning : colors.success }]}>
+            <Text style={[styles.sourcePill, { color: data.fromCache ? colors.warning : colors.success, fontSize: 10 * fontScale }]}>
               {data.fromCache ? (isHi ? "कैश" : "SAVED") : "OPEN-METEO"}
             </Text>
           ) : null}
@@ -189,7 +192,7 @@ export function HomeDashboardScreen() {
             style={[styles.tile, { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push(item.route)}
           >
-            <Text style={{ color: colors.accent, fontSize: 18, fontWeight: "800", marginBottom: 4 }}>{item.icon}</Text>
+            <Text accessibilityElementsHidden style={{ color: colors.accent, fontSize: 18, fontWeight: "800", marginBottom: 4 }}>{item.icon}</Text>
             <Text style={{ color: colors.text, fontWeight: "700", fontSize: 12 * fontScale }}>{item.label}</Text>
           </TouchableOpacity>
         ))}
@@ -210,7 +213,7 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 12, padding: 11, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 8 },
   conditions: { borderWidth: 1, borderRadius: 16, padding: 13, marginBottom: 10 },
   conditionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sourcePill: { fontSize: 9, fontWeight: "800", letterSpacing: 0.4 },
+  sourcePill: { fontWeight: "800", letterSpacing: 0.4 },
   metrics: { flexDirection: "row", gap: 7, marginTop: 10 },
   metric: { flex: 1, borderRadius: 11, padding: 9 },
   warningStatus: { borderWidth: 1, borderRadius: 13, padding: 11, marginBottom: 18, flexDirection: "row", alignItems: "center", gap: 10 },

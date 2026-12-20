@@ -2,15 +2,17 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { fetchAccidents } from "../../src/services/api";
+import { fetchAccidents, getApiErrorMessage } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type MetricKey = "accidents" | "fatalities" | "injuries";
 interface AccidentRow {
@@ -49,6 +51,7 @@ const formatNumber = (value: number | null) =>
   value === null ? "—" : new Intl.NumberFormat("en-IN").format(value);
 
 export function AccidentAnalyticsScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [payload, setPayload] = useState<AccidentPayload | null>(null);
@@ -68,7 +71,7 @@ export function AccidentAnalyticsScreen() {
     } catch (e: unknown) {
       const cached = await readOfflineCacheAsync<AccidentPayload>("accidents_v5");
       if (cached?.data) setPayload(cached.data);
-      setError(e instanceof Error ? e.message : isHi ? "दुर्घटना डेटा लोड नहीं हो सका।" : "Could not load accident data.");
+      setError(getApiErrorMessage(e, settings.language));
     } finally {
       setLoading(false);
     }
@@ -94,7 +97,8 @@ export function AccidentAnalyticsScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.accent} />}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heading}>
@@ -137,7 +141,7 @@ export function AccidentAnalyticsScreen() {
               { label: isHi ? "अनुपलब्ध वर्ष" : "Missing years", value: payload.missing_years?.length ?? 0 },
             ].map((item) => (
               <View key={item.label} style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Text style={{ color: colors.textMuted, fontSize: 9 * fontScale }}>{item.label}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale }}>{item.label}</Text>
                 <Text style={{ color: colors.text, fontSize: 19 * fontScale, fontWeight: "800", marginTop: 3 }}>{item.value}</Text>
               </View>
             ))}
@@ -187,7 +191,7 @@ export function AccidentAnalyticsScreen() {
                 ]}
                 onPress={() => setMetric(item.key)}
               >
-                <Text style={{ color: metric === item.key ? colors.accent : colors.textMuted, fontWeight: "700", fontSize: 10 * fontScale }}>
+                <Text style={{ color: metric === item.key ? colors.accent : colors.textMuted, fontWeight: "700", fontSize: 11 * fontScale }}>
                   {isHi ? item.hi : item.en}
                 </Text>
               </TouchableOpacity>
@@ -198,6 +202,15 @@ export function AccidentAnalyticsScreen() {
             <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 * fontScale }}>
               {selectedYear === "all" ? (isHi ? "साल-दर-साल" : "By year") : `${selectedYear}`}
               {" · "}{isHi ? METRICS.find((item) => item.key === metric)?.hi : METRICS.find((item) => item.key === metric)?.en}
+            </Text>
+            <Text
+              accessibilityRole="summary"
+              accessibilityLabel={isHi
+                ? `बार चार्ट। अधिकतम ${formatNumber(maxValue)}। ${filteredRows.length} वर्ष दिखाए गए।`
+                : `Bar chart. Maximum ${formatNumber(maxValue)}. ${filteredRows.length} years shown.`}
+              style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 6 }}
+            >
+              {isHi ? `स्केल: 0 से ${formatNumber(maxValue)}` : `Scale: 0 to ${formatNumber(maxValue)}`}
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.chartScroll}>
               {filteredRows.map((row) => {
@@ -212,22 +225,22 @@ export function AccidentAnalyticsScreen() {
                     onPress={() => setSelectedYear(row.year)}
                     style={styles.barColumn}
                   >
-                    <Text style={{ color: colors.textMuted, fontSize: 9, marginBottom: 4 }}>{formatNumber(value)}</Text>
+                    <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginBottom: 4 }}>{formatNumber(value)}</Text>
                     <View style={styles.barArea}>
                       {value === null ? (
-                        <Text style={{ color: colors.textMuted, fontSize: 9 }}>{isHi ? "N/A" : "n/a"}</Text>
+                        <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale }}>{isHi ? "उपलब्ध नहीं" : "N/A"}</Text>
                       ) : (
                         <View style={{ width: 24, height: barHeight, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: active ? colors.accent : colors.accent + "99" }} />
                       )}
                     </View>
-                    <Text style={{ color: active ? colors.accent : colors.textMuted, fontSize: 10, fontWeight: active ? "800" : "500" }}>
+                    <Text style={{ color: active ? colors.accent : colors.textMuted, fontSize: 11 * fontScale, fontWeight: active ? "800" : "500" }}>
                       {row.year}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
-            <Text style={{ color: colors.textMuted, fontSize: 10 * fontScale, marginTop: 10, lineHeight: 15 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 10, lineHeight: 16 }}>
               {isHi ? "खाली मान चार्ट में नहीं दिखाए गए हैं।" : "Blank values are intentionally not plotted."}
             </Text>
           </View>
@@ -247,7 +260,7 @@ export function AccidentAnalyticsScreen() {
               </Text>
             )}
             {selected?.verification_status ? (
-              <Text style={{ color: colors.warning, fontSize: 10 * fontScale, marginTop: 8 }}>
+              <Text style={{ color: colors.warning, fontSize: 11 * fontScale, marginTop: 8 }}>
                 {selected.verification_status.replace(/_/g, " ")}
               </Text>
             ) : null}

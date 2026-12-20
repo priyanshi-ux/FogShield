@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
-import { fetchReplay } from "../../src/services/api";
+import { ScrollView, View, Text, TouchableOpacity, ActivityIndicator, RefreshControl, StyleSheet } from "react-native";
+import { fetchReplay, getApiErrorMessage } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface IncidentItem {
   id?: string;
@@ -22,6 +23,7 @@ interface IncidentItem {
 }
 
 export function FogShieldReplayScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [items, setItems] = useState<IncidentItem[]>([]);
@@ -40,7 +42,7 @@ export function FogShieldReplayScreen() {
     } catch (e: unknown) {
       const cached = await readOfflineCacheAsync<IncidentItem[]>("replay_v5");
       if (cached?.data) setItems(cached.data);
-      setError(e instanceof Error ? e.message : "Failed to load replay incidents.");
+      setError(getApiErrorMessage(e, settings.language));
     } finally {
       setLoading(false);
     }
@@ -51,7 +53,11 @@ export function FogShieldReplayScreen() {
   }, [hydrated, settings.offlineOnlyMode]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 16, paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.accent} />}
+    >
       <Text style={[styles.title, { color: colors.text, fontSize: 20 * fontScale }]}>
         {isHi ? "FogShield ऐतिहासिक मामले" : "FogShield Historical Cases"}
       </Text>

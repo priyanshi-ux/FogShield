@@ -104,6 +104,33 @@ export function isSettingsNotHydratedError(err: unknown): err is SettingsNotHydr
   );
 }
 
+export function getApiErrorMessage(err: unknown, language: "en" | "hi" = "en"): string {
+  const isHi = language === "hi";
+  if (isOfflineOnlyError(err)) {
+    return isHi
+      ? "ऑफ़लाइन-ओनली मोड चालू है। लाइव डेटा के लिए सेटिंग्स में इसे बंद करें।"
+      : "Offline-Only Mode is on. Turn it off in Settings to request live data.";
+  }
+  if (isSettingsNotHydratedError(err)) {
+    return isHi ? "सेटिंग्स अभी लोड हो रही हैं। कृपया थोड़ी देर बाद प्रयास करें।" : "Settings are still loading. Please try again shortly.";
+  }
+  if (err instanceof ApiRequestError) {
+    if (err.code === "REQUEST_TIMEOUT") {
+      return isHi ? "अनुरोध में बहुत समय लगा। अपना कनेक्शन जांचें और फिर प्रयास करें।" : "The request timed out. Check your connection and try again.";
+    }
+    if (err.code === "NETWORK_ERROR") {
+      return isHi ? "नेटवर्क से कनेक्ट नहीं हो सका। कनेक्शन जांचें और फिर प्रयास करें।" : "Could not connect. Check your network and try again.";
+    }
+    if (err.code === "HTTP_ERROR") {
+      return isHi ? "सेवा अभी अनुरोध पूरा नहीं कर सकी। कृपया बाद में प्रयास करें।" : "The service could not complete this request. Please try again later.";
+    }
+    if (err.code === "REQUEST_CANCELLED" || err.code === "REQUEST_CANCELLED_OFFLINE") {
+      return isHi ? "अनुरोध रद्द कर दिया गया।" : "The request was cancelled.";
+    }
+  }
+  return isHi ? "डेटा लोड नहीं हो सका। कृपया फिर प्रयास करें।" : "Could not load the data. Please try again.";
+}
+
 export function getApiBaseUrl(): string {
   return runtimeApiBaseUrl;
 }

@@ -1,10 +1,12 @@
 import MapView, { Callout, Marker } from "react-native-maps";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { RefreshControl } from "react-native";
 import { WebView } from "react-native-webview";
-import { fetchHighways, isOfflineOnlyError } from "../../src/services/api";
+import { fetchHighways, getApiErrorMessage, isOfflineOnlyError } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface HighwayItem {
   id?: string | number;
@@ -77,6 +79,7 @@ function buildOpenStreetMapHtml(items: HighwayItem[], isHi: boolean): string {
 }
 
 export function HighwayMapScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [items, setItems] = useState<HighwayItem[]>([]);
@@ -99,9 +102,9 @@ export function HighwayMapScreen() {
       if (cached?.data?.length) {
         setItems(cached.data);
         setCacheNote(`${isHi ? "सहेजा गया डेटा" : "Saved data"} • ${cached.sourceTimestampIso}`);
-        if (!isOfflineOnlyError(e)) setError(e instanceof Error ? e.message : isHi ? "मार्ग डेटा लोड नहीं हो सका।" : "Could not load corridor metadata.");
+        if (!isOfflineOnlyError(e)) setError(getApiErrorMessage(e, settings.language));
       } else {
-        setError(e instanceof Error ? e.message : isHi ? "मार्ग डेटा लोड नहीं हो सका।" : "Could not load corridor metadata.");
+        setError(getApiErrorMessage(e, settings.language));
       }
     } finally {
       setLoading(false);
@@ -113,11 +116,22 @@ export function HighwayMapScreen() {
   }, [hydrated, settings.offlineOnlyMode]);
 
   const mappedItems = items.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+  const latitudes = mappedItems.map((item) => Number(item.lat));
+  const longitudes = mappedItems.map((item) => Number(item.lon));
+  const initialRegion = mappedItems.length
+    ? {
+        latitude: (Math.min(...latitudes) + Math.max(...latitudes)) / 2,
+        longitude: (Math.min(...longitudes) + Math.max(...longitudes)) / 2,
+        latitudeDelta: Math.max(0.5, Math.max(...latitudes) - Math.min(...latitudes) + 0.6),
+        longitudeDelta: Math.max(0.5, Math.max(...longitudes) - Math.min(...longitudes) + 0.6),
+      }
+    : { latitude: 27.5, longitude: 79.5, latitudeDelta: 5, longitudeDelta: 7 };
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(24, insets.bottom + 16) }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.accent} />}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heading}>
@@ -152,7 +166,7 @@ export function HighwayMapScreen() {
         ) : (
           <MapView
             style={styles.map}
-            initialRegion={{ latitude: 27.5, longitude: 79.5, latitudeDelta: 5, longitudeDelta: 7 }}
+            initialRegion={initialRegion}
             mapType="standard"
             accessibilityLabel={isHi ? "राजमार्ग कॉरिडोर संदर्भ मानचित्र" : "Highway corridor reference map"}
           >
@@ -165,16 +179,16 @@ export function HighwayMapScreen() {
                 tracksViewChanges={false}
               >
                 <View style={[styles.markerLabel, { backgroundColor: colors.surfaceAlt, borderColor: colors.accent }]}>
-                  <Text style={{ color: colors.text, fontSize: 9, fontWeight: "800" }}>{item.code || `R${index + 1}`}</Text>
+                  <Text style={{ color: colors.text, fontSize: 11 * fontScale, fontWeight: "800" }}>{item.code || `R${index + 1}`}</Text>
                 </View>
                 <Callout tooltip>
                   <View style={[styles.callout, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={{ color: colors.text, fontWeight: "800", fontSize: 13 }}>{item.name || item.code}</Text>
-                    <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 3 }}>{item.corridor}</Text>
-                    <Text style={{ color: colors.accent, fontSize: 10, marginTop: 5 }}>
+                    <Text style={{ color: colors.text, fontWeight: "800", fontSize: 13 * fontScale }}>{item.name || item.code}</Text>
+                    <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 3 }}>{item.corridor}</Text>
+                    <Text style={{ color: colors.accent, fontSize: 11 * fontScale, marginTop: 5 }}>
                       {item.verification_status?.replace(/_/g, " ") || "UNVERIFIED METADATA"}
                     </Text>
-                    <Text style={{ color: colors.warning, fontSize: 10, marginTop: 3 }}>
+                    <Text style={{ color: colors.warning, fontSize: 11 * fontScale, marginTop: 3 }}>
                       {isHi ? "अनुमानित कॉरिडोर संदर्भ" : "Approximate corridor reference"}
                     </Text>
                   </View>
@@ -183,6 +197,20 @@ export function HighwayMapScreen() {
             ))}
           </MapView>
         )
+      ) : null}
+      {!loading && !error && items.length > 0 && mappedItems.length === 0 ? (
+        <View style={[styles.disclaimer, { backgroundColor: colors.surfaceAlt }]}>
+          <Text style={{ color: colors.textMuted, fontSize: 12 * fontScale }}>
+            {isHi ? "इस सूची में मानचित्र पर दिखाने योग्य स्थान नहीं हैं।" : "No mapped coordinates are available for these corridor records."}
+          </Text>
+        </View>
+      ) : null}
+      {!loading && !error && items.length === 0 ? (
+        <View style={[styles.disclaimer, { backgroundColor: colors.surface }]}>
+          <Text style={{ color: colors.textMuted, fontSize: 12 * fontScale }}>
+            {isHi ? "अभी कोई कॉरिडोर डेटा उपलब्ध नहीं है।" : "No highway corridor data is available right now."}
+          </Text>
+        </View>
       ) : null}
 
       <View style={[styles.disclaimer, { backgroundColor: colors.surfaceAlt }]}>
@@ -199,7 +227,7 @@ export function HighwayMapScreen() {
             <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 * fontScale, flex: 1 }}>
               {item.name || item.corridor || `${isHi ? "कॉरिडोर" : "Corridor"} ${index + 1}`}
             </Text>
-            {item.code ? <Text style={{ color: colors.accent, fontSize: 10 * fontScale, fontWeight: "800" }}>{item.code}</Text> : null}
+            {item.code ? <Text style={{ color: colors.accent, fontSize: 11 * fontScale, fontWeight: "800" }}>{item.code}</Text> : null}
           </View>
           {item.corridor ? <Text style={{ color: colors.textMuted, fontSize: 12 * fontScale, marginTop: 3 }}>{item.corridor}</Text> : null}
           <Text style={{ color: colors.textMuted, fontSize: 11 * fontScale, marginTop: 7 }}>
@@ -210,11 +238,11 @@ export function HighwayMapScreen() {
               {isHi ? "ऐतिहासिक कोहरा संवेदनशीलता" : "Historical fog sensitivity"}: {item.fog_sensitivity.toLowerCase()}
             </Text>
           ) : null}
-          <Text style={{ color: colors.success, fontSize: 10 * fontScale, marginTop: 5 }}>
+          <Text style={{ color: colors.success, fontSize: 11 * fontScale, marginTop: 5 }}>
             {isHi ? "मेटाडेटा" : "Metadata"}: {(item.verification_status || "UNVERIFIED").replace(/_/g, " ")}
           </Text>
           {item.coordinates_status ? (
-            <Text style={{ color: colors.warning, fontSize: 10 * fontScale, marginTop: 3 }}>
+            <Text style={{ color: colors.warning, fontSize: 11 * fontScale, marginTop: 3 }}>
               {item.coordinates_status.replace(/_/g, " ").toLowerCase()}
             </Text>
           ) : null}

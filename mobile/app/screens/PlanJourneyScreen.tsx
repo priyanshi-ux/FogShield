@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -10,9 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { createJourneyBrief, isOfflineOnlyError, isSettingsNotHydratedError } from "../../src/services/api";
+import { createJourneyBrief, getApiErrorMessage, isOfflineOnlyError, isSettingsNotHydratedError } from "../../src/services/api";
 import { readOfflineCacheAsync, saveOfflineCacheAsync } from "../../src/services/offlineCache";
 import { useAppSettings } from "../../src/context/AppSettingsContext";
 
@@ -45,6 +47,7 @@ const timeAsDate = (time: string) => {
 
 export function PlanJourneyScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, fontScale, settings, hydrated } = useAppSettings();
   const isHi = settings.language === "hi";
   const [source, setSource] = useState("Kanpur");
@@ -135,10 +138,10 @@ export function PlanJourneyScreen() {
             ? isHi
               ? `ऑफ़लाइन मोड सक्रिय है। अंतिम सहेजा गया ब्रीफ (${cached.sourceTimestampIso}) खोलें।`
               : `Offline mode is active. You can open the saved brief from ${cached.sourceTimestampIso}.`
-            : e.message
+            : getApiErrorMessage(e, settings.language)
         );
       } else {
-        setError(e instanceof Error ? e.message : isHi ? "यात्रा ब्रीफ नहीं बन सका।" : "Could not create the journey brief.");
+        setError(getApiErrorMessage(e, settings.language));
       }
     } finally {
       setLoading(false);
@@ -188,10 +191,12 @@ export function PlanJourneyScreen() {
   };
 
   return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 26 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(26, insets.bottom + 16) }}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.title, { color: colors.text, fontSize: 22 * fontScale }]}>
@@ -335,6 +340,7 @@ export function PlanJourneyScreen() {
         </Modal>
       ) : null}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
