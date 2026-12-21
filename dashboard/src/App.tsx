@@ -17,6 +17,24 @@ async function call(path: string, init?: RequestInit) {
   return r.json();
 }
 
+// The hosting server can be rate limited by Open-Meteo, so the browser asks Open-Meteo itself when that happens.
+async function direct(city: string, date?: string, at?: string) {
+  const [lat, lon] = CITIES[city];
+  const fields = 'temperature_2m,relative_humidity_2m,visibility,wind_speed_10m';
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=${fields}&hourly=${fields}&timezone=Asia%2FKolkata&forecast_days=16`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error('Weather provider error');
+  const d = await r.json();
+  let row = d.current;
+  let time = d.current?.time;
+  if (date && at) {
+    const i = d.hourly.time.indexOf(`${date}T${at.slice(0, 2)}:00`);
+    time = d.hourly.time[i];
+    row = i < 0 ? {} : Object.fromEntries(fields.split(',').map((f) => [f, d.hourly[f][i]]));
+  }
+  return { live_telemetry_connected: true, observation_time: time, fetched_at_iso: new Date().toISOString(),
+    visibility_m: row.visibility, temperature_c: row.temperature_2m, humidity_pct: row.relative_humidity_2m, wind_speed_kmh: row.wind_speed_10m };
+}
+
 function band(v: number) {
   if (v < 50) return 'Very dense fog';
   if (v < 200) return 'Dense fog';
@@ -64,11 +82,13 @@ function Home() {
       } catch { /* storage unavailable */ }
       setError(message);
     };
-    call(`/api/weather/live?lat=${lat}&lon=${lon}`).then((d) => {
-      if (!d.live_telemetry_connected) return fallback('The weather provider is unavailable.');
+    call(`/api/weather/live?lat=${lat}&lon=${lon}`)
+      .then((d) => (d.live_telemetry_connected ? d : direct(city)))
+      .catch(() => direct(city))
+      .then((d) => {
       try { localStorage.setItem(key, JSON.stringify(d)); } catch { /* storage unavailable */ }
       if (live) setWx(d);
-    }).catch(() => fallback('Could not reach the server.'));
+    }).catch(() => fallback('The weather provider is unavailable.'));
     return () => { live = false; };
   }, [city, attempt]);
   return <>
@@ -94,8 +114,14 @@ function Journey() {
     e.preventDefault();
     setBrief(null); setStatus('Checking the forecast…');
     try {
-      setBrief(await call('/api/journey/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, destination, travel_date: date, departure_time: at, language }) }));
+      const result = await call('/api/journey/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, destination, travel_date: date, departure_time: at, language }) });
+      const w = result.weather_forecasts;
+      if (!w.origin.live_telemetry_connected || !w.destination.live_telemetry_connected) {
+        [w.origin, w.destination] = await Promise.all([direct(source, date, at), direct(destination, date, at)]);
+        result.summary = language === 'hi' ? 'यह Open-Meteo का मॉडल पूर्वानुमान है, आधिकारिक IMD चेतावनी नहीं।' : 'This is an Open-Meteo model forecast, not an official IMD warning.';
+      }
+      setBrief(result);
       setStatus('');
     } catch (err: any) { setStatus(err.message); }
   }
@@ -149,7 +175,7 @@ function Alerts() {
 const TEXT: Record<string, React.ReactNode> = {
   '/about': <><h1>About FogShield</h1><p>A fog awareness project by Priyanshi Kushwaha. It is not affiliated with any government body.</p>
     <p>Fog categories come from fixed visibility thresholds. They are not produced by a trained machine-learning model.</p></>,
-  '/privacy': <><h1>Privacy</h1><p>This website does not ask for your device location or an account. The cities and times you choose are sent to the FogShield server, and city coordinates are sent to Open-Meteo. The last forecast for each city is saved in this browser; clearing site data removes it.</p>
+  '/privacy': <><h1>Privacy</h1><p>This website does not ask for your device location or an account. The cities and times you choose are sent to the FogShield server, and city coordinates are sent to Open-Meteo, either by the server or directly by your browser. In the second case Open-Meteo also receives your IP address. The last forecast for each city is saved in this browser; clearing site data removes it.</p>
     <p>The server keeps a request log that includes your IP address. Our hosting provider may keep its own logs.</p></>,
 };
 
