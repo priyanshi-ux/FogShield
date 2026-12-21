@@ -1,174 +1,175 @@
 import React, { useEffect, useState } from 'react';
+import Research from './Research';
+import './site.css';
 
-type TabKey = 'highways' | 'analytics' | 'replay' | 'competitors' | 'quality' | 'warnings';
+const API = import.meta.env.VITE_API_BASE_URL || '';
+const CITIES: Record<string, [number, number]> = {
+  Kanpur: [26.4499, 80.3319], Lucknow: [26.8467, 80.9462], Delhi: [28.6139, 77.209], Agra: [27.1767, 78.0081],
+  Noida: [28.5355, 77.391], Bareilly: [28.367, 79.4304], Meerut: [28.9845, 77.7064], Ambala: [30.3782, 76.7767],
+  Jaipur: [26.9124, 75.7873], Prayagraj: [25.4358, 81.8463], Varanasi: [25.3176, 82.9739], Mathura: [27.4924, 77.6737],
+};
+const NAV = [['/', 'Home'], ['/dashboard', 'Dashboard'], ['/journey', 'Journey'], ['/map', 'Corridors'], ['/alerts', 'Alerts'], ['/research', 'Research'], ['/about', 'About'], ['/privacy', 'Privacy']];
+const WARNING = 'FogShield shows model forecasts, not official warnings, and cannot tell you a road is safe.';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
-const API_TIMEOUT_MS = 70_000;
-const API_RETRY_DELAY_MS = 1_500;
-
-async function fetchApi(path: string): Promise<Response> {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-    try {
-      const response = await fetch(`${API_BASE}${path}`, { signal: controller.signal });
-      if (attempt === 1 && [502, 503, 504].includes(response.status)) {
-        await new Promise((resolve) => window.setTimeout(resolve, API_RETRY_DELAY_MS));
-        continue;
-      }
-      return response;
-    } catch (error) {
-      if (attempt === 2) throw error;
-      await new Promise((resolve) => window.setTimeout(resolve, API_RETRY_DELAY_MS));
-    } finally {
-      window.clearTimeout(timeout);
-    }
-  }
-  throw new Error('Backend request failed after retry.');
+async function call(path: string, init?: RequestInit) {
+  const r = await fetch(API + path, { ...init, signal: AbortSignal.timeout(70000) });
+  if (!r.ok) throw new Error(r.status === 429 ? 'Too many requests. Wait a minute and try again.' : `The server could not complete this (error ${r.status}).`);
+  return r.json();
 }
 
-export default function App() {
-  const [tab, setTab] = useState<TabKey>('highways');
-  const [highways, setHighways] = useState<any[]>([]);
-  const [accidents, setAccidents] = useState<any[]>([]);
-  const [replay, setReplay] = useState<any[]>([]);
-  const [competitors, setCompetitors] = useState<any[]>([]);
-  const [warnings, setWarnings] = useState<any>(null);
-  const [quality, setQuality] = useState<any>(null);
-  const [error, setError] = useState<string | null>(null);
+function band(v: number) {
+  if (v < 50) return 'Very dense fog';
+  if (v < 200) return 'Dense fog';
+  if (v < 500) return 'Moderate fog';
+  if (v < 1000) return 'Light fog';
+  return 'No fog indicated by visibility';
+}
 
-  useEffect(() => {
-    setError(null);
-    const load = async () => {
-      try {
-        if (tab === 'warnings') {
-          const r = await fetchApi('/api/warnings');
-          if (!r.ok) throw new Error(`Warnings HTTP ${r.status}`);
-          setWarnings(await r.json());
-        } else if (tab === 'highways') {
-          const r = await fetchApi('/api/highways');
-          const d = await r.json();
-          setHighways(d.items || []);
-        } else if (tab === 'analytics') {
-          const r = await fetchApi('/api/accidents');
-          const d = await r.json();
-          setAccidents(d.series || []);
-        } else if (tab === 'replay') {
-          const r = await fetchApi('/api/replay');
-          const d = await r.json();
-          setReplay(d.items || []);
-        } else if (tab === 'competitors') {
-          const r = await fetchApi('/api/competitors');
-          const d = await r.json();
-          setCompetitors(d.items || []);
-        } else if (tab === 'quality') {
-          const r = await fetchApi('/api/data-quality');
-          setQuality(await r.json());
-        }
-      } catch (e: any) {
-        setError(e?.message || 'Backend unreachable. Start FastAPI on port 8000.');
-      }
-    };
-    load();
-  }, [tab]);
-
+function Reading({ title, wx }: { title: string; wx: any }) {
+  const v = wx?.visibility_m;
+  const known = typeof v === 'number';
   return (
-    <div className="container">
-      <header>
-        <div>
-          <h1 style={{ margin: 0 }}>FogShield — Research Dashboard</h1>
-          <div className="muted">Does not guarantee safe travel or prevent accidents. Verify official warnings at mausam.imd.gov.in.</div>
-        </div>
-        <span className="badge">v0.3.0-final</span>
-      </header>
-
-      <div className="tabs">
-        {(['highways', 'analytics', 'replay', 'competitors', 'quality', 'warnings'] as TabKey[]).map((k) => (
-          <button key={k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
-            {k.toUpperCase()}
-          </button>
-        ))}
-      </div>
-
-      {error && <div className="card" style={{ borderColor: '#ef4444' }}>Error: {error}</div>}
-
-      {tab === 'warnings' && <div className="card"><h2>Official warning references</h2><p>{warnings?.note || 'Loading warning availability…'}</p><a href="https://mausam.imd.gov.in/">Verify with IMD</a></div>}
-      {tab === 'highways' && (
-        <div className="card">
-          <h2>Highways & Corridor Registry (Approximate Markers)</h2>
-          <table>
-            <thead><tr><th>Code</th><th>Name</th><th>State</th><th>Length (km)</th><th>Sensitivity</th><th>Status</th></tr></thead>
-            <tbody>
-              {highways.map((h) => (
-                <tr key={h.code}>
-                  <td>{h.code}</td><td>{h.name}</td><td>{h.state}</td><td>{h.length_km}</td>
-                  <td>{h.fog_sensitivity}</td><td><span className="badge">{h.verification_status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'analytics' && (
-        <div className="card">
-          <h2>Historical Fog Accident Series (2012–2026)</h2>
-          <p className="muted">2012–2013 entries are missing; 2025 fog subset unaudited; 2026 pending without synthetic imputation.</p>
-          <table>
-            <thead><tr><th>Year</th><th>Row Data</th></tr></thead>
-            <tbody>
-              {accidents.map((row, idx) => (
-                <tr key={idx}><td>{row.year || '-'}</td><td>{JSON.stringify(row)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'replay' && (
-        <div>
-          {replay.map((item) => (
-            <div className="card" key={item.id}>
-              <h3>{item.title}</h3>
-              <div className="muted">{item.region} · {item.season} · <span className="badge">{item.verification_status}</span></div>
-              <ul>
-                {(item.timeline || []).map((t: any, i: number) => (
-                  <li key={i}><strong>{t.stage}:</strong> {t.visibility_note} ({t.data_status})</li>
-                ))}
-              </ul>
-              <div className="muted">{item.disclaimer}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'competitors' && (
-        <div className="card">
-          <h2>Evidence-Based Ecosystem Comparison</h2>
-          <table>
-            <thead><tr><th>Platform</th><th>Details</th></tr></thead>
-            <tbody>
-              {competitors.map((c, idx) => (
-                <tr key={idx}><td>{c.name || c.platform || idx}</td><td>{JSON.stringify(c)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'quality' && (
-        <div className="card">
-          <h2>Data Quality Manifest</h2>
-          <p className="muted">{quality?.policy}</p>
-          {(quality?.datasets || []).map((ds: any) => (
-            <div key={ds.file} style={{ marginBottom: 12, borderBottom: '1px solid #334155', paddingBottom: 8 }}>
-              <strong>{ds.file}</strong> <span className="badge">{ds.verification_status}</span>
-              <div className="muted">Coverage: {ds.coverage} | Source: {ds.source_url}</div>
-              <div className="muted">Known gaps: {(ds.gaps || []).join('; ')}</div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <section className="reading">
+      <h2>{title}</h2>
+      <p className="distance">{known ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : 'Unavailable'}</p>
+      <p><strong>{known ? band(v) : 'No forecast for this place and time. Fog risk is unknown.'}</strong></p>
+      {known && 'speechSynthesis' in window && <button type="button" onClick={() => { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(`${title}. Forecast for ${String(wx.observation_time).replace('T', ' ')}. ${band(v)}. Visibility ${Math.round(v)} metres. This is not an official warning.`)); }}>Read aloud</button>}
+      {known && <>
+        <p>Temperature {wx.temperature_c ?? '–'} °C, humidity {wx.humidity_pct ?? '–'}%, wind {wx.wind_speed_kmh ?? '–'} km/h</p>
+        <p className="note">Open-Meteo forecast for {String(wx.observation_time).replace('T', ' ')} IST. Fetched {new Date(wx.fetched_at_iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.</p>
+      </>}
+    </section>
   );
+}
+
+function CitySelect({ label, value, set }: { label: string; value: string; set: (v: string) => void }) {
+  return <label>{label}<select value={value} onChange={(e) => set(e.target.value)}>{Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}</select></label>;
+}
+
+function Home() {
+  const [city, setCity] = useState('Kanpur');
+  const [wx, setWx] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setWx(null); setError('');
+    const [lat, lon] = CITIES[city];
+    const key = `fog:${city}`;
+    const fallback = (message: string) => {
+      if (!live) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+        if (saved) { setWx(saved); setError(`${message} Showing a saved, out-of-date forecast.`); return; }
+      } catch { /* storage unavailable */ }
+      setError(message);
+    };
+    call(`/api/weather/live?lat=${lat}&lon=${lon}`).then((d) => {
+      if (!d.live_telemetry_connected) return fallback('The weather provider is unavailable.');
+      try { localStorage.setItem(key, JSON.stringify(d)); } catch { /* storage unavailable */ }
+      if (live) setWx(d);
+    }).catch(() => fallback('Could not reach the server.'));
+    return () => { live = false; };
+  }, [city, attempt]);
+  return <>
+    <h1>How far can you see on the road?</h1>
+    <p>Check forecast visibility for north Indian cities before you set out.</p>
+    <CitySelect label="City" value={city} set={setCity} />
+    {error && <p role="alert">{error} <button onClick={() => setAttempt(attempt + 1)}>Try again</button></p>}
+    {wx ? <Reading title={error ? `${city}, saved` : `${city} now`} wx={wx} />
+      : !error && <p role="status">Loading the forecast. The server can take a minute to wake up.</p>}
+  </>;
+}
+
+function Journey() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [source, setSource] = useState('Kanpur');
+  const [destination, setDestination] = useState('Lucknow');
+  const [date, setDate] = useState(today);
+  const [at, setAt] = useState('06:00');
+  const [language, setLanguage] = useState('en');
+  const [brief, setBrief] = useState<any>(null);
+  const [status, setStatus] = useState('');
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBrief(null); setStatus('Checking the forecast…');
+    try {
+      setBrief(await call('/api/journey/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, destination, travel_date: date, departure_time: at, language }) }));
+      setStatus('');
+    } catch (err: any) { setStatus(err.message); }
+  }
+  return <>
+    <h1>Plan a journey</h1>
+    <p>Compares both ends at your departure hour. It does not cover the road in between or your arrival time.</p>
+    <form onSubmit={submit}>
+      <CitySelect label="From" value={source} set={setSource} />
+      <CitySelect label="To" value={destination} set={setDestination} />
+      <label>Date<input type="date" required min={today} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label>Departure (IST)<input type="time" required value={at} onChange={(e) => setAt(e.target.value)} /></label>
+      <label>Summary language<select value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
+      <button>Check journey</button>
+    </form>
+    <p role="status">{status}</p>
+    {brief && <>
+      <p>{brief.summary}</p>
+      <Reading title={source} wx={brief.weather_forecasts.origin} />
+      <Reading title={destination} wx={brief.weather_forecasts.destination} />
+    </>}
+  </>;
+}
+
+function Corridors() {
+  const [items, setItems] = useState<any[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { call('/api/highways').then((d) => setItems(d.items)).catch((e) => setError(e.message)); }, []);
+  const shown = (items ?? []).filter((h) => `${h.code} ${h.name} ${h.state}`.toLowerCase().includes(query.toLowerCase()));
+  return <>
+    <h1>Highway corridors</h1>
+    <p>A limited list, not national coverage. Map points are approximate markers, not road geometry, and fog sensitivity is not a live condition.</p>
+    <label>Search by name or state<input value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+    <p role="status">{error || (items ? `${shown.length} corridors` : 'Loading corridors…')}</p>
+    {shown.map((h) => <section className="reading" key={h.code}><h2>{h.name}</h2><p>{h.state}. {h.length_km} km. Fog sensitivity: {h.fog_sensitivity}.</p>
+      <p><a href={`https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=9/${h.lat}/${h.lon}`}>Open approximate location on a map</a></p></section>)}
+  </>;
+}
+
+function Dashboard() {
+  return <><Home /><h2>More</h2><ul><li><a href="/journey">Plan a journey</a></li><li><a href="/map">Highway corridors</a></li><li><a href="/alerts">Official alerts</a></li></ul></>;
+}
+
+function Alerts() {
+  const [note, setNote] = useState('Checking warning availability…');
+  useEffect(() => { call('/api/warnings').then((d) => setNote(d.note)).catch(() => setNote('Could not check warning availability. Use the official sites below.')); }, []);
+  return <><h1>Official alerts</h1><p role="status">{note}</p>
+    <ul><li><a href="https://mausam.imd.gov.in/">India Meteorological Department</a></li><li><a href="https://nhai.gov.in/">National Highways Authority of India</a></li></ul></>;
+}
+
+const TEXT: Record<string, React.ReactNode> = {
+  '/about': <><h1>About FogShield</h1><p>A fog awareness project by Priyanshi Kushwaha. It is not affiliated with any government body.</p>
+    <p>Fog categories come from fixed visibility thresholds. They are not produced by a trained machine-learning model.</p></>,
+  '/privacy': <><h1>Privacy</h1><p>This website does not ask for your device location or an account. The cities and times you choose are sent to the FogShield server, and city coordinates are sent to Open-Meteo. The last forecast for each city is saved in this browser; clearing site data removes it.</p>
+    <p>The server keeps a request log that includes your IP address. Our hosting provider may keep its own logs.</p></>,
+};
+
+export default function App() {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const route = path.replace(/\/+$/, '') || '/';
+  function go(e: React.MouseEvent, to: string) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); window.history.pushState(null, '', to); setPath(to);
+  }
+  return <div className="site">
+    <nav aria-label="Main">{NAV.map(([to, name]) => <a key={to} href={to} aria-current={route === to ? 'page' : undefined} onClick={(e) => go(e, to)}>{name}</a>)}</nav>
+    {route === '/research' ? <Research /> : <main>
+      {route === '/' ? <Home /> : route === '/dashboard' ? <Dashboard /> : route === '/journey' ? <Journey /> : route === '/map' ? <Corridors /> : route === '/alerts' ? <Alerts /> : TEXT[route] ?? <h1>Page not found</h1>}
+    </main>}
+    <footer>{WARNING}</footer>
+  </div>;
 }

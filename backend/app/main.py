@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -88,7 +89,7 @@ async def security_rate_limit_and_audit(request: Request, call_next):
     now = time.time()
     bucket = [t for t in _rate_buckets[client_ip] if now - t < 60.0]
     if len(bucket) >= RATE_LIMIT_PER_MINUTE:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"})
     bucket.append(now)
     _rate_buckets[client_ip] = bucket
 
@@ -152,6 +153,7 @@ def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None,
         f"https://api.open-meteo.com/v1/forecast?"
         f"latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,visibility,wind_speed_10m"
         f"&hourly=temperature_2m,relative_humidity_2m,visibility,wind_speed_10m"
+        f"&timezone=Asia%2FKolkata&forecast_days=16"
     )
     try:
         with urllib.request.urlopen(url, timeout=OPEN_METEO_TIMEOUT_SEC) as resp:
@@ -163,8 +165,6 @@ def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None,
         if target_date and times:
             prefix = f"{target_date}T{departure_time[:2]}" if departure_time and len(departure_time) >= 2 else target_date
             idx = next((i for i, t in enumerate(times) if str(t).startswith(prefix)), None)
-            if idx is None:
-                idx = next((i for i, t in enumerate(times) if str(t).startswith(target_date)), None)
             if idx is not None:
                 selected_slot = {
                     "slot_time": times[idx],
@@ -173,7 +173,9 @@ def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None,
                     "visibility_m": (hourly.get("visibility") or [None])[idx],
                     "wind_speed_kmh": (hourly.get("wind_speed_10m") or [None])[idx],
                 }
-        obs_time = (selected_slot["slot_time"] if selected_slot else cur.get("time")) or fetched_at_iso
+        if target_date:
+            cur = {}
+        obs_time = (selected_slot["slot_time"] if selected_slot else cur.get("time")) or None
         return {
             "live_telemetry_connected": True,
             "source_type": "NON_OFFICIAL_MODEL_FORECAST",
@@ -189,6 +191,7 @@ def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None,
             "confidence": _confidence("Open-Meteo Forecast API", "LIVE_MODEL", "Model output; NOT an official IMD warning", valid_hours=1, is_demo=False),
         }
     except Exception as exc:
+        logger.warning("Open-Meteo request failed: %s", exc)
         return {
             "live_telemetry_connected": False,
             "source_type": "UNAVAILABLE",
@@ -196,7 +199,7 @@ def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None,
             "fetched_at_iso": fetched_at_iso,
             "observation_time": None,
             "requested_date": target_date,
-            "error": str(exc),
+            "error": "Weather provider unavailable",
             "confidence": _confidence("Open-Meteo (unreachable)", "UNAVAILABLE_LIVE", "Network/API unavailable; no synthetic weather generated", valid_hours=0, is_demo=True),
         }
 
@@ -246,13 +249,13 @@ def list_highways(db: Session = Depends(get_db)):
     }
 
 @app.get("/api/weather")
-def get_weather(corridor: str = "YEW", lat: float = 26.4499, lon: float = 80.3319, target_date: Optional[str] = None):
+def get_weather(corridor: str = "YEW", lat: float = Query(26.4499, ge=-90, le=90), lon: float = Query(80.3319, ge=-180, le=180), target_date: Optional[str] = None):
     live = _fetch_open_meteo(lat, lon, target_date=target_date)
     live["corridor"] = corridor
     return live
 
 @app.get("/api/weather/live")
-def get_live_weather(lat: float = 26.4499, lon: float = 80.3319, corridor: str = "Kanpur-Lucknow (NH-27)", target_date: Optional[str] = None):
+def get_live_weather(lat: float = Query(26.4499, ge=-90, le=90), lon: float = Query(80.3319, ge=-180, le=180), corridor: str = "Kanpur-Lucknow (NH-27)", target_date: Optional[str] = None):
     live = _fetch_open_meteo(lat, lon, target_date=target_date)
     live["corridor"] = corridor
     live["coordinates"] = {"lat": lat, "lon": lon}
