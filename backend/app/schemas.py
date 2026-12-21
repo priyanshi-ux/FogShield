@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field
+from datetime import date, time
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 
 class ConfidenceMeta(BaseModel):
@@ -18,6 +19,16 @@ class JourneyBriefRequest(BaseModel):
     departure_time: str = Field(..., min_length=3, max_length=16)
     vehicle_category: str = Field(default="passenger_car")
     language: str = Field(default="en")
+
+    @field_validator("travel_date")
+    @classmethod
+    def check_date(cls, v: str) -> str:
+        return date.fromisoformat(v).isoformat()
+
+    @field_validator("departure_time")
+    @classmethod
+    def check_time(cls, v: str) -> str:
+        return time.fromisoformat(v).strftime("%H:%M")
 
 class AssessmentRequest(BaseModel):
     visibility_m: float = Field(..., ge=0, le=10000)

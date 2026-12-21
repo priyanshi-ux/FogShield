@@ -1,0 +1,15 @@
+.site{--bg:#e9edf0;--ink:#17222b;--panel:#fff;--accent:#f2a900;--line:#aab6bf;min-height:100vh;background:var(--bg);color:var(--ink);color-scheme:light;font-size:1.05rem;line-height:1.5}
+@media (prefers-color-scheme:dark){.site{--bg:#141c23;--ink:#eef2f4;--panel:#1f2a33;--line:#475761;color-scheme:dark}}
+.site nav{display:flex;flex-wrap:wrap;gap:4px 20px;padding:14px 20px;background:#17222b;border-bottom:4px solid var(--accent)}
+.site nav a{color:#fff;text-decoration:none;padding:4px 0}
+.site nav a[aria-current]{color:var(--accent);text-decoration:underline}
+.site main,.site footer{max-width:720px;margin:0 auto;padding:24px 20px}
+.site main a{color:inherit}
+.site h1{line-height:1.15;font-size:clamp(1.8rem,6vw,2.6rem)}
+.site label{display:block;margin:12px 0}
+.site select,.site input,.site main>form button,.site main button{display:block;width:100%;max-width:320px;padding:10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.site main button{background:var(--accent);color:#17222b;font-weight:600;cursor:pointer}
+.site :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.reading{background:var(--panel);border-left:8px solid var(--accent);padding:8px 20px;margin:20px 0}
+.distance{font-size:clamp(2.5rem,12vw,4.5rem);font-weight:700;margin:0}
+.note,.site footer{font-size:.9rem;opacity:.8}
