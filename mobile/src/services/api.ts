@@ -321,7 +321,33 @@ export async function fetchLiveWeather(lat = 26.4499, lon = 80.3319, corridor = 
   const path = `/api/weather/live?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&corridor=${encodeURIComponent(corridor)}`;
   const res = await fetchWithTimeout(path);
   if (!res.ok) throw new ApiRequestError(`Weather fetch failed (${res.status})`, "HTTP_ERROR", `${runtimeApiBaseUrl}${path}`, res.status);
-  return res.json();
+  const data = await res.json();
+  if (data?.live_telemetry_connected) return data;
+  // The server can be rate limited by Open-Meteo, so the phone asks Open-Meteo itself.
+  return { ...data, ...(await fetchOpenMeteoDirect(lat, lon)) };
+}
+
+export async function fetchOpenMeteoDirect(lat: number, lon: number) {
+  const fields = "temperature_2m,relative_humidity_2m,visibility,wind_speed_10m";
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=${fields}&timezone=Asia%2FKolkata`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new ApiRequestError(`Weather provider failed (${res.status})`, "HTTP_ERROR", url, res.status);
+    const c = (await res.json()).current ?? {};
+    return {
+      live_telemetry_connected: true,
+      observation_time: c.time ?? null,
+      fetched_at_iso: new Date().toISOString(),
+      visibility_m: c.visibility ?? null,
+      temperature_c: c.temperature_2m ?? null,
+      humidity_pct: c.relative_humidity_2m ?? null,
+      wind_speed_kmh: c.wind_speed_10m ?? null,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function fetchWarnings(signal?: AbortSignal) {
