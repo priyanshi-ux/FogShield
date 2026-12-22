@@ -9,8 +9,8 @@ year,accidents,fatalities,injuries,reporting_category,department,source_url,page
 2019,33602,13405,30776,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
 2020,26541,12084,23111,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,COVID-19 mobility anomaly
 2021,28934,13372,25360,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
-2022,34262,14583,30796,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
-2023,34266,14617,30646,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
+2022,34262,14583,30796,fog_related_national,MoRTH,https://morth.gov.in/backend/documents/uploaded/Road-Accident-in-India-2023-Publications.pdf,,3.8,,VERIFIED_OFFICIAL,Foggy and misty weather; checked against Road Accidents in India 2023 on 2026-12-22
+2023,34266,14617,30646,fog_related_national,MoRTH,https://morth.gov.in/backend/documents/uploaded/Road-Accident-in-India-2023-Publications.pdf,,3.8,,VERIFIED_OFFICIAL,Foggy and misty weather; checked against Road Accidents in India 2023 on 2026-12-22
 2024,33955,15115,29827,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,Requires original PDF table verification
 2025,37513,17015,34040,fog_related_national,MoRTH,https://morth.nic.in/,,,,PRELIMINARY_UNAUDITED,National 2025 MoRTH overall road toll published Dec 2026 (503945 crashes / 184769 deaths); fog subset pending audit
 2026,,,,fog_related_national,MoRTH,https://morth.nic.in/,,,,PENDING_FULL_YEAR,Full-year 2026 data not yet published
