@@ -147,7 +147,7 @@ def _confidence(
         is_demo=is_demo,
     )
 
-def _fetch_open_meteo(lat: float, lon: float, target_date: Optional[str] = None, departure_time: Optional[str] = None) -> Dict[str, Any]:
+def _fetch_open_meteo_uncached(lat: float, lon: float, target_date: Optional[str] = None, departure_time: Optional[str] = None) -> Dict[str, Any]:
     fetched_at_iso = datetime.now(timezone.utc).isoformat()
     url = (
         f"https://api.open-meteo.com/v1/forecast?"
@@ -498,3 +498,21 @@ def admin_import(req: AdminImportRequest, x_admin_key: str | None = Header(defau
         "records_count": req.records_count,
         "verification_status": req.verification_status,
     }
+
+
+_forecast_cache: dict = {}
+FORECAST_CACHE_SECONDS = 600
+
+
+def _fetch_open_meteo(lat, lon, target_date=None, departure_time=None):
+    """Cache successful forecasts briefly to stay under Open-Meteo's request limits."""
+    key = (round(float(lat), 2), round(float(lon), 2), target_date, departure_time)
+    hit = _forecast_cache.get(key)
+    if hit and time.time() - hit[0] < FORECAST_CACHE_SECONDS:
+        return hit[1]
+    result = _fetch_open_meteo_uncached(lat, lon, target_date, departure_time)
+    if result.get("live_telemetry_connected"):
+        if len(_forecast_cache) > 500:
+            _forecast_cache.clear()
+        _forecast_cache[key] = (time.time(), result)
+    return result
