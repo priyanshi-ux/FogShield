@@ -92,7 +92,7 @@ function Home() {
     return () => { live = false; };
   }, [city, attempt]);
   return <>
-    <h1>How far can you see on the road?</h1>
+    <h1>Visibility overview</h1>
     <p>Check forecast visibility for north Indian cities before you set out.</p>
     <CitySelect label="City" value={city} set={setCity} />
     {error && <p role="alert">{error} <button onClick={() => setAttempt(attempt + 1)}>Try again</button></p>}
@@ -162,7 +162,9 @@ function Corridors() {
 }
 
 function Dashboard() {
-  return <><Home /><h2>More</h2><ul><li><a href="/journey">Plan a journey</a></li><li><a href="/map">Highway corridors</a></li><li><a href="/alerts">Official alerts</a></li></ul></>;
+  return <><div className="hero"><span>FOG AWARENESS • INDIA</span><h1>Know the conditions before you travel.</h1><p>Explore weather forecasts, plan a journey and check official advisories.</p></div>
+  <div className="overview"><section className="surface"><Home /></section><section className="surface map-panel"><h2>Explore the map</h2><p className="note">Reference map only — no live fog overlay or route tracking yet.</p><iframe title="OpenStreetMap reference map of northern India" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=77.0%2C25.0%2C82.0%2C29.0&amp;layer=mapnik" /><a href="/map">Explore highway corridors →</a></section></div>
+  <div className="overview"><section className="surface"><Journey /></section><section className="surface"><Alerts /><h2>Quick actions</h2><div className="quick"><a href="/map">Highways</a><a href="/research">Research analytics</a><a href="/privacy">Privacy</a></div></section></div></>;
 }
 
 function Alerts() {
@@ -181,6 +183,8 @@ const TEXT: Record<string, React.ReactNode> = {
 
 export default function App() {
   const [path, setPath] = useState(window.location.pathname);
+  const [theme, setTheme] = useState(() => { try { const t = localStorage.getItem('fogshield-theme'); return t === 'light' || t === 'dark' ? t : 'system'; } catch { return 'system'; } });
+  useEffect(() => { try { localStorage.setItem('fogshield-theme', theme); } catch { /* storage unavailable */ } }, [theme]);
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname);
     window.addEventListener('popstate', onPop);
@@ -191,10 +195,11 @@ export default function App() {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); window.history.pushState(null, '', to); setPath(to);
   }
-  return <div className="site">
+  return <div className="site" data-theme={theme}>
+    <div className="brandbar"><div><strong>◈ FogShield <em>AI</em></strong><small>Fog awareness & travel assistant</small></div><label>Appearance <select aria-label="Appearance" value={theme} onChange={e => setTheme(e.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     <nav aria-label="Main">{NAV.map(([to, name]) => <a key={to} href={to} aria-current={route === to ? 'page' : undefined} onClick={(e) => go(e, to)}>{name}</a>)}</nav>
-    {route === '/research' ? <Research /> : <main>
-      {route === '/' ? <Home /> : route === '/dashboard' ? <Dashboard /> : route === '/journey' ? <Journey /> : route === '/map' ? <Corridors /> : route === '/alerts' ? <Alerts /> : TEXT[route] ?? <h1>Page not found</h1>}
+    {route === '/research' ? <Research /> : <main className={route === '/' || route === '/dashboard' ? 'wide' : ''}>
+      {route === '/' || route === '/dashboard' ? <Dashboard /> : route === '/journey' ? <Journey /> : route === '/map' ? <Corridors /> : route === '/alerts' ? <Alerts /> : TEXT[route] ?? <h1>Page not found</h1>}
     </main>}
     <footer>{WARNING}</footer>
   </div>;
