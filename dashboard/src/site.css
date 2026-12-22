@@ -13,3 +13,6 @@
 .reading{background:var(--panel);border-left:8px solid var(--accent);padding:8px 20px;margin:20px 0}
 .distance{font-size:clamp(2.5rem,12vw,4.5rem);font-weight:700;margin:0}
 .note,.site footer{font-size:.9rem;opacity:.8}
+.site header{flex-wrap:wrap;gap:8px}
+.site header>*{min-width:0;flex-wrap:wrap}
+.site table{display:block;overflow-x:auto}
